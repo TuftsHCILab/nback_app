@@ -22,16 +22,17 @@ SYMBOLS = list("ABCDEFGHIJKLMNOPQRSTUVWXYZ")
 PRACTICE_LEN = 10   # number of letters shown in a practice block
 TRIAL_LEN = 40      # number of letters shown in a real block
 
-FIXATION_TIME         = 500
-STIMULUS_DISPLAY_TIME = 500
-RESPONSE_WINDOW_TIME  = 2000
-JITTER_RANGE          = (100, 500)
-STOP_TIME             = 500
-REST_TIME             = 30000
+RESPONSE_TIME         = 500     # half second
+STIMULUS_DISPLAY_TIME = 500       # half second
+RESPONSE_WINDOW_TIME  = 2000      # 2 seconds
+JITTER_RANGE          = (100, 500)  # .1 seconds to .5 seconds
+STOP_TIME             = 500       # .5 seconds
+REST_TIME             = 30000     # 30 seconds
 BLOCK_NUM             = args.blocks      # non-practice block number
 # for debugging set REST_TIME shorter
 DEBUG                 = args.debug      # debug mode
 
+# reduce rest time and number of trials per experimental block if in debug mode
 if DEBUG:
     REST_TIME = 1000
     TRIAL_LEN = 10
@@ -296,7 +297,7 @@ while running:
                     num_false_alarm += 1
                     state = STATE_INCORRECT
 
-        # rest timer finished -> fixation begins
+        # rest timer finished -> show stimuli and start timers
         elif event.type == EV_REST_DONE and state == STATE_REST: 
             # get the first stim letter
             current_symbol, current_is_target = pick_nback_symbol(shown_symbols, n_level, SYMBOLS)
@@ -311,7 +312,7 @@ while running:
 
             rest_end_ms = None
             state = STATE_STIM
-            pygame.time.set_timer(EV_STIM_DONE, FIXATION_TIME, 1)
+            pygame.time.set_timer(EV_STIM_DONE, RESPONSE_TIME, 1)
 
         # current phase ended
         elif event.type == EV_STIM_DONE:
@@ -333,12 +334,12 @@ while running:
 
                 # incorporating jitter to response window
                 jitter_time = int(random.uniform(JITTER_RANGE[0], JITTER_RANGE[1]))
-                pygame.time.set_timer(EV_RESP_DONE, (RESPONSE_WINDOW_TIME + jitter_time), 1)
+                pygame.time.set_timer(EV_RESP_DONE, (RESPONSE_TIME + jitter_time), 1)
 
         # show correct/incorrect for response window time
         elif event.type == EV_RESP_DONE and state in (STATE_CORRECT, STATE_INCORRECT):
             state = STATE_RESPONSE
-            pygame.time.set_timer(EV_RESP_DONE, RESPONSE_WINDOW_TIME - STOP_TIME, 1)
+            pygame.time.set_timer(EV_RESP_DONE, (RESPONSE_TIME + jitter_time) - STOP_TIME, 1)
 
         # response window finished -> either next trial or next level
         elif event.type == EV_RESP_DONE and state == STATE_RESPONSE: 
@@ -359,14 +360,6 @@ while running:
             if trial_idx >= block_len: 
                 level_idx += 1
                 state = STATE_SUMMARY
-
-                # if level_idx >= len(levels): 
-                #     state = STATE_DONE
-                # else:
-                #     n_level = levels[level_idx]
-                #     trial_idx = 0
-                #     shown_symbols = [] # reset history for next level
-                #     state = STATE_LEVEL
 
             # more trials remain -> start next trial w/ fixation
             else: 
